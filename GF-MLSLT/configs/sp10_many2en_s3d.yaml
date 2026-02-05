@@ -1,0 +1,124 @@
+# configs/sp10_many2en_s3d.yaml
+
+data:
+  # 建议留空，这样下面的绝对路径不会被拼坏
+  data_path: ""
+
+  # 你的 pkl.gz 绝对路径（按你机器实际改）
+  train: "/home/u202432803069/data/sp-10-s3d/sp10_train_many2en.pkl.gz"
+  dev:   "/home/u202432803069/data/sp-10-s3d/sp10_dev_many2en.pkl.gz"
+  test:  "/home/u202432803069/data/sp-10-s3d/sp10_test_many2en.pkl.gz"
+
+  # 你的 S3D 特征维度
+  feature_size: 832
+
+  # 先用 word 最稳：tokenize = text.split()
+  level: "word"
+
+  # 你的 text 已经是英文，不需要 lowercase（可按需改）
+  txt_lowercase: false
+
+  # 这个是 “帧数/词数”过滤阈值：len(sgn) 与 len(txt) 都要 <= 该值
+  # 你的视频帧一般很多，所以给大一点（你之前用 1200 也可以）
+  max_sent_length: 1200
+
+  # 词表（可选，不填就现场构建）
+  gls_voc_min_freq: 1
+  gls_voc_limit: 100000
+  txt_voc_min_freq: 1
+  txt_voc_limit: 100000
+
+  # （可选）调试时用小子集
+  # random_train_subset: 2000
+  # random_dev_subset: 500
+
+model:
+  # 是否共享 decoder embedding 与 softmax（可关可开）
+  tied_softmax: false
+
+  encoder:
+    type: "transformer"
+    num_layers: 6
+    num_heads: 8
+    hidden_size: 512
+    ff_size: 2048
+    dropout: 0.1
+
+    # 这里是 SpatialEmbeddings 的参数（你框架里会传 input_size=feature_size）:contentReference[oaicite:2]{index=2}
+    embeddings:
+      embedding_dim: 512
+      dropout: 0.1
+
+  decoder:
+    type: "transformer"
+    num_layers: 6
+    num_heads: 8
+    hidden_size: 512
+    ff_size: 2048
+    dropout: 0.1
+
+    embeddings:
+      embedding_dim: 512
+      dropout: 0.1
+
+training:
+  # 训练产物目录（会自动创建）:contentReference[oaicite:3]{index=3}
+  model_dir: "./runs/sp10_many2en_s3d-real"
+
+  overwrite: true
+  use_cuda: true
+
+  # 训练轮数、batch
+  epochs: 200
+  batch_size: 32
+  batch_type: "sentence"
+  batch_multiplier: 1
+  shuffle: true
+
+  # 验证频率
+  logging_freq: 100
+  validation_freq: 1000
+  num_valid_log: 5
+  keep_last_ckpts: 5
+
+  # 评估指标（你后面可以换成 bleu/chrf，看你的 validate 里怎么写）
+  eval_metric: "bleu"
+
+  # 三项损失权重（关键）：
+  # recognition_loss_weight：用于 batch.gls 的 CTC（你会把它改成 LIDtok）
+  recognition_loss_weight: 1.0
+  # joint_loss_weight：用于 batch.txt_ori 的 CTC（你代码就是这么写的）
+  joint_loss_weight: 1.0
+  # translation_loss_weight：attention 翻译 NLL
+  translation_loss_weight: 1.0
+
+  # label smoothing（可先 0）
+  label_smoothing: 0.0
+  translation_normalization: "batch"
+  translation_max_output_length: 200
+
+  # 验证用 beam（训练时 validate_on_data 会读这些）:contentReference[oaicite:4]{index=4}
+  eval_recognition_beam_size: 1
+  eval_translation_beam_size: 4
+  eval_translation_beam_alpha: -1
+
+  # 优化器/调度器（build_optimizer/build_scheduler 在你代码里会读这些）
+  # 下面是 JoeyNMT 风格的常见写法；如果你 builders 报字段名不匹配，
+  # 我再按你 builders 的实现给你改成它要求的键。
+  optimizer: "adam"
+  learning_rate: 0.0003
+  adam_betas: [0.9, 0.98]
+  adam_eps: 1.0e-9
+  weight_decay: 0.0
+
+  # transformer 常用 Noam（需要 hidden_size，training.py 传了 hidden_size 给 build_scheduler）
+  scheduling: "noam"
+  warmup_steps: 4000
+  # 梯度裁剪（可选）
+  clip_grad_norm: 1.0
+
+testing:
+  # test 模式下可扫 beam（prediction.py 会读）:contentReference[oaicite:5]{index=5}
+  recognition_beam_sizes: [1]
+  translation_beam_sizes: [4]
+  translation_beam_alphas: [-1]

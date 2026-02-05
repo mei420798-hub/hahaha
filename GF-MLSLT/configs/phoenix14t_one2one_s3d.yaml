@@ -1,0 +1,101 @@
+data:
+  data_path: ""
+  train: "/home/u202432803069/data/phoenix/train_s3d.pkl.gz"
+  dev:   "/home/u202432803069/data/phoenix/dev_s3d.pkl.gz"
+  test:  "/home/u202432803069/data/phoenix/test_s3d.pkl.gz"
+
+  feature_size: 832
+  level: "word"
+  txt_lowercase: false
+  max_sent_length: 1200
+
+  gls_voc_min_freq: 1
+  gls_voc_limit: 100000
+  txt_voc_min_freq: 1
+  txt_voc_limit: 100000
+
+  # 关键：让 dataset 知道这是 PHOENIX14T + one2one
+  dataset_kwargs:
+    dataset_name: "phoenix14t"
+    task: "one2one"
+    # gloss-free：不使用 gloss targets，不生成 LIDtok
+    gls_mode: "none"   # 可选: none / lid / gloss
+    # many2many 才需要 <2xx>，one2one 不需要
+    add_tgt_lang_token: false
+    tgt_lang_token_style: "2xx"  # 占位不使用
+
+model:
+  tied_softmax: false
+
+  encoder:
+    type: "transformer"
+    num_layers: 6
+    num_heads: 8
+    hidden_size: 512
+    ff_size: 2048
+    dropout: 0.1
+    embeddings:
+      embedding_dim: 512
+      dropout: 0.1
+
+  decoder:
+    type: "transformer"
+    num_layers: 6
+    num_heads: 8
+    hidden_size: 512
+    ff_size: 2048
+    dropout: 0.1
+    embeddings:
+      embedding_dim: 512
+      dropout: 0.1
+
+training:
+  model_dir: "./runs/phoenix14t_one2one_s3d832"
+  overwrite: true
+  use_cuda: true
+
+  epochs: 200
+  batch_size: 32
+  batch_type: "sentence"
+  batch_multiplier: 1
+  shuffle: true
+
+  logging_freq: 100
+  validation_freq: 1000
+  num_valid_log: 5
+  keep_last_ckpts: 5
+
+  # 关键：你现在 best 用 bleu4（也就是 valid_scores["bleu"]）
+  eval_metric: "bleu"
+
+  # gloss-free 单语言：关闭 recognition 分支
+  recognition_loss_weight: 0.0
+
+  # TxtCTC：建议先开着（和你 many2en 对齐），不行再做对照
+  joint_loss_weight: 1.0
+
+  # 翻译损失
+  translation_loss_weight: 1.0
+
+  label_smoothing: 0.0
+  translation_normalization: "batch"
+  translation_max_output_length: 200
+
+  eval_recognition_beam_size: 1
+  eval_translation_beam_size: 4
+  eval_translation_beam_alpha: -1
+
+  optimizer: "adam"
+  learning_rate: 0.0003
+  adam_betas: [0.9, 0.98]
+  adam_eps: 1.0e-9
+  weight_decay: 0.0
+
+  scheduling: "noam"
+  warmup_steps: 4000
+  clip_grad_norm: 1.0
+
+testing:
+  recognition_beam_sizes: [1]
+  translation_beam_sizes: [4]
+  translation_beam_alphas: [-1]

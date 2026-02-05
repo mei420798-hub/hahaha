@@ -1,0 +1,90 @@
+# config/sp10_many2many_s3d.yaml
+data:
+  data_path: ""
+  train: "/home/u202432803069/data/sp-10-s3d/sp10_train_s3d_ase.pkl.gz"
+  dev:   "/home/u202432803069/data/sp-10-s3d/sp10_dev_s3d_ase.pkl.gz"
+  test:  "/home/u202432803069/data/sp-10-s3d/sp10_test_s3d_ase.pkl.gz"
+
+  feature_size: 832
+  level: "word"
+  txt_lowercase: false
+  max_sent_length: 1200
+
+  # (NEW) dataset behavior knobs (requires a tiny change in data.py to forward them)
+  dataset_kwargs:
+    task: "many2many"
+    add_tgt_lang_token: true
+#    tgt_lang_source_key: "lang"          # spoken language code in your dict
+    tgt_lang_token_format: "<2{lang}>"   # prompt token to decoder
+    lid_source_key: "sign_lang"          # LIDtok for recognition branch
+    lid_token_format: "<{lid}>"
+
+model:
+  tied_softmax: false
+  encoder:
+    type: "transformer"
+    num_layers: 6
+    num_heads: 8
+    hidden_size: 512
+    ff_size: 2048
+    dropout: 0.1
+    embeddings:
+      embedding_dim: 512
+      dropout: 0.1
+  decoder:
+    type: "transformer"
+    num_layers: 6
+    num_heads: 8
+    hidden_size: 512
+    ff_size: 2048
+    dropout: 0.1
+    embeddings:
+      embedding_dim: 512
+      dropout: 0.1
+
+training:
+  model_dir: "./runs/sp10_many2many_s3d"
+  overwrite: true
+  use_cuda: true
+
+  epochs: 200
+  batch_size: 32
+  batch_type: "sentence"
+  batch_multiplier: 1
+  shuffle: true
+
+  logging_freq: 100
+  validation_freq: 1000
+  num_valid_log: 5
+  keep_last_ckpts: 5
+
+  # global best uses this (bleu is already bleu4 in validate_on_data)
+  eval_metric: "bleu"
+#  early_stopping_metric: "bleu"
+
+  recognition_loss_weight: 1.0
+  joint_loss_weight: 1.0
+  translation_loss_weight: 1.0
+
+  label_smoothing: 0.0
+  translation_normalization: "batch"
+  translation_max_output_length: 200
+
+  eval_recognition_beam_size: 1
+  eval_translation_beam_size: 4
+  eval_translation_beam_alpha: -1
+
+  optimizer: "adam"
+  learning_rate: 0.0003
+  adam_betas: [0.9, 0.98]
+  adam_eps: 1.0e-9
+  weight_decay: 0.0
+
+  scheduling: "noam"
+  warmup_steps: 4000
+  clip_grad_norm: 1.0
+
+testing:
+  recognition_beam_sizes: [1]
+  translation_beam_sizes: [4]
+  translation_beam_alphas: [-1]
